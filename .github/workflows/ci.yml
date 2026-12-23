@@ -76,6 +76,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
           cd "$RUNNER_TEMP/base"
           npm ci
+          npm run build
           npx vitest run --coverage --coverage.reporter=json-summary || echo "::warning::Base tests failed"
       - name: Collect report inputs
         id: inputs
