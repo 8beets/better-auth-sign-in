@@ -53,8 +53,12 @@ Keep the repository version at `0.0.0-development`, including in the lockfile. T
 sets the release version in the runner before packaging. The workflow never commits those
 changes to `main`. Git checkouts, including release tags, retain the development version.
 
-The package isn't on npm yet, so releases are only on GitHub. To publish it there too:
+Releases only go to GitHub until publishing to npm is turned on:
 
-1. Remove `"private": true` from `package.json` and publish a first version by hand.
+1. Publish a first version by hand, because npm needs the package to exist before step 2.
 2. Configure npm trusted publishing for this repository, workflow `release.yml` and environment `npm`.
 3. Set the GitHub repository variable `PUBLISH_TO_NPM` to `true`.
+
+The semantic-release npm plugin then publishes with OIDC and automatic provenance. After a failure, check the tag and npm
+before retrying. If the tag already exists, rerunning semantic-release may skip the version. Reconcile any missing
+publication first.

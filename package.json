@@ -2,7 +2,6 @@
   "name": "@8beets/better-auth-sign-in",
   "version": "0.0.0-development",
   "description": "Passwordless sign-up and sign-in on Better Auth, by email link and Google, with optional invites",
-  "private": true,
   "license": "Apache-2.0",
   "author": "Andrea De Pirro",
   "homepage": "https://github.com/8beets/better-auth-sign-in#readme",
@@ -49,6 +48,9 @@
   },
   "dependencies": {
     "entities": "^9.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "peerDependencies": {
     "better-auth": "^1.7.30"
