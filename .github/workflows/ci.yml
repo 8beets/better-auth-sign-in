@@ -80,43 +80,21 @@ jobs:
       - name: Collect report inputs
         id: inputs
         if: ${{ !cancelled() && hashFiles('coverage/coverage-summary.json') != '' }}
-        run: |
-          mkdir .quality
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            cp "$RUNNER_TEMP/base/coverage/coverage-summary.json" .quality/base
-            git -c core.quotePath=false diff --no-color --find-renames --unified=0 HEAD^1 HEAD -- src > .quality/changes.diff
-          fi
-          node --input-type=module > .quality/components <<'JS'
-          import config from "./vitest.config.ts";
-          import { execFileSync } from "node:child_process";
-          import { writeFileSync } from "node:fs";
-          const component = { name: "Sign-in", source: "src", coverage: "coverage/coverage-summary.json" };
-          for (const [key, value] of Object.entries(config.test.coverage.thresholds)) component["min-" + key] = value;
-          function pack(key, cwd) {
-            try {
-              const [pkg] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd }));
-              writeFileSync(".quality/" + key, JSON.stringify({ bytes: pkg.size }));
-              component[key] = ".quality/" + key;
-            } catch { console.warn("Package size unavailable for " + key); }
-          }
-          pack("bundle", ".");
-          if (component.bundle && process.env.GITHUB_EVENT_NAME === "pull_request") pack("base-bundle", process.env.RUNNER_TEMP + "/base");
-          console.log(JSON.stringify([component]));
-          JS
-          jq -c 'if env.GITHUB_EVENT_NAME == "pull_request" then
-            .[0] += {"base-coverage":".quality/base","diff":".quality/changes.diff","min-added-lines":80,"line-coverage":"coverage/coverage-final.json"}
-            else . end' .quality/components | sed 's/^/components=/' >> "$GITHUB_OUTPUT"
+        uses: 8beets/quality-report-action/npm@fbfaeb2f1a9d14cb83fb8113e84ae244465430a0 # v1.4.0
+        with:
+          name: Sign-in
+          base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
       - name: Collect health and complexity
         id: scans
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
-        uses: 8beets/quality-report-action/kimun@bbbf2353bae0d659f79d1ec9ccf5d1992011fd04 # v1.3.0
+        uses: 8beets/quality-report-action/kimun@fbfaeb2f1a9d14cb83fb8113e84ae244465430a0 # v1.4.0
         with:
           components: ${{ steps.inputs.outputs.components }}
           base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
       - name: Evaluate quality
         id: report
         if: ${{ !cancelled() && steps.scans.outcome == 'success' }}
-        uses: 8beets/quality-report-action@bbbf2353bae0d659f79d1ec9ccf5d1992011fd04 # v1.3.0
+        uses: 8beets/quality-report-action@fbfaeb2f1a9d14cb83fb8113e84ae244465430a0 # v1.4.0
         with:
           components: ${{ steps.scans.outputs.components }}
           regression-metrics: lines
@@ -139,7 +117,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Create or update report
-        uses: 8beets/quality-report-action@bbbf2353bae0d659f79d1ec9ccf5d1992011fd04 # v1.3.0
+        uses: 8beets/quality-report-action@fbfaeb2f1a9d14cb83fb8113e84ae244465430a0 # v1.4.0
         with:
           artifact: "true"
           markdown: ${{ needs.quality.outputs.report }}
