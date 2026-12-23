@@ -1,5 +1,7 @@
 # better-auth-sign-in
 
+[![CI](https://github.com/8beets/better-auth-sign-in/actions/workflows/ci.yml/badge.svg)](https://github.com/8beets/better-auth-sign-in/actions/workflows/ci.yml)
+
 Passwordless sign-up and sign-in on [Better Auth](https://www.better-auth.com), shared by our sites. People get in with
 an emailed link or Google, and delete their account through an emailed link. Invites are a plugin that each site turns
 on or leaves out.
@@ -96,6 +98,4 @@ mv 8beets-better-auth-sign-in-<version>.tgz <site>/vendor/
 npm install ./vendor/8beets-better-auth-sign-in-<version>.tgz        # in the site
 ```
 
-## Develop
-
-Node as in `.nvmrc`. `npm ci` and `npm run hooks`, then `npm run typecheck` and `npm run coverage`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to work on it, and [SECURITY.md](SECURITY.md) to report a vulnerability.

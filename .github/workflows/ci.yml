@@ -1,29 +1,155 @@
+# Type checks, tests with full coverage, and checks the built package on every supported Node release.
+# Pull requests also get a Code Quality artifact: coverage against the base, health and complexity.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   test:
+    name: Node ${{ matrix.node }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24', '26']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm audit signatures
+        if: matrix.node == '26'
+      - run: npm run typecheck
+      - run: npm run coverage
+      - run: npm run build
+      - name: Check the package as npm would publish it
+        if: matrix.node == '26'
+        run: npm run lint:package
+
+  quality:
+    name: Code quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      report: ${{ steps.report.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check Conventional Commits
+        if: github.event_name == 'pull_request'
+        run: |
+          for sha in $(git rev-list --no-merges HEAD^1..HEAD^2); do
+            git show -s --format=%B "$sha" | .githooks/commit-msg /dev/stdin
+          done
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run coverage
+      - name: Coverage
+        run: npm run coverage
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: npm run build
+      - name: Measure the merge commit's first parent
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          cd "$RUNNER_TEMP/base"
+          npm ci
+          npx vitest run --coverage --coverage.reporter=json-summary || echo "::warning::Base tests failed"
+      - name: Install Kimün (advisory)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          curl -fsSL --max-time 40 https://github.com/lnds/kimun/releases/download/v0.53.0/km-x86_64-unknown-linux-gnu.tar.gz -o "$RUNNER_TEMP/km.tgz"
+          echo "012fdc512fcdbda484771b9ffcdbe8bc4b7597871f7f41ee9e1f51207cc1c155  $RUNNER_TEMP/km.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/kimun"
+          tar -xzf "$RUNNER_TEMP/km.tgz" -C "$RUNNER_TEMP/kimun" km
+      - name: Collect report inputs
+        id: inputs
+        if: ${{ !cancelled() && hashFiles('coverage/coverage-summary.json') != '' }}
+        run: |
+          mkdir .quality
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            cp "$RUNNER_TEMP/base/coverage/coverage-summary.json" .quality/base
+            git -c core.quotePath=false diff --no-color --find-renames --unified=0 HEAD^1 HEAD -- src > .quality/changes.diff
+          fi
+          node --input-type=module > .quality/components <<'JS'
+          import config from "./vitest.config.ts";
+          import { execFileSync } from "node:child_process";
+          import { writeFileSync } from "node:fs";
+          const component = { name: "Sign-in", source: "src", coverage: "coverage/coverage-summary.json" };
+          for (const [key, value] of Object.entries(config.test.coverage.thresholds)) component["min-" + key] = value;
+          function pack(key, cwd) {
+            try {
+              const [pkg] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd }));
+              writeFileSync(".quality/" + key, JSON.stringify({ bytes: pkg.size }));
+              component[key] = ".quality/" + key;
+            } catch { console.warn("Package size unavailable for " + key); }
+          }
+          pack("bundle", ".");
+          if (component.bundle && process.env.GITHUB_EVENT_NAME === "pull_request") pack("base-bundle", process.env.RUNNER_TEMP + "/base");
+          console.log(JSON.stringify([component]));
+          JS
+          jq -c 'if env.GITHUB_EVENT_NAME == "pull_request" then
+            .[0] += {"base-coverage":".quality/base","diff":".quality/changes.diff","min-added-lines":80,"line-coverage":"coverage/coverage-final.json"}
+            else . end' .quality/components | sed 's/^/components=/' >> "$GITHUB_OUTPUT"
+      - name: Collect health and complexity
+        id: scans
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        uses: 8beets/quality-report-action/kimun@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
+        with:
+          components: ${{ steps.inputs.outputs.components }}
+          binary: ${{ runner.temp }}/kimun/km
+          base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
+      - name: Evaluate quality
+        id: report
+        if: ${{ !cancelled() && steps.scans.outcome == 'success' }}
+        uses: 8beets/quality-report-action@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
+        with:
+          components: ${{ steps.scans.outputs.components }}
+          regression-metrics: lines
+          fail-on-regression: 'true'
+          advisory-findings: 'true'
+          complexity-threshold: '15'
+          detail-limit: '50'
+          blocking: 'true'
+
+  quality-artifact:
+    name: Publish Code Quality artifact
+    needs: quality
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'renovate[bot]' && needs.quality.outputs.report != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Create or update report
+        uses: 8beets/quality-report-action@17b8a6c7b25951bd4e47498a92756a9cba3d30eb # v1.2.0
+        with:
+          artifact: "true"
+          markdown: ${{ needs.quality.outputs.report }}
