@@ -1,6 +1,6 @@
 # better-auth-sign-in
 
-[![CI](https://github.com/8beets/better-auth-sign-in/actions/workflows/ci.yml/badge.svg)](https://github.com/8beets/better-auth-sign-in/actions/workflows/ci.yml)
+[![Release](https://github.com/8beets/better-auth-sign-in/actions/workflows/release.yml/badge.svg)](https://github.com/8beets/better-auth-sign-in/actions/workflows/release.yml)
 
 Passwordless sign-up and sign-in on [Better Auth](https://www.better-auth.com), shared by our sites. People get in with
 an emailed link or Google, and delete their account through an emailed link. Invites are a plugin that each site turns
