@@ -47,7 +47,8 @@ major release even before 1.0. Include migration instructions in the commit body
 After CI passes on a push to `main`, [release-action](https://github.com/8beets/release-action)
 runs semantic-release, which selects the highest required bump since the last stable tag. If no commit warrants a release,
 the workflow skips publishing. Otherwise it tags the verified commit and publishes notes
-on [GitHub Releases](https://github.com/8beets/better-auth-sign-in/releases).
+on [GitHub Releases](https://github.com/8beets/better-auth-sign-in/releases), with the package attached for sites to
+install. If only attaching it failed, rerun the job.
 
 Keep the repository version at `0.0.0-development`, including in the lockfile. The npm plugin
 sets the release version in the runner before packaging. The workflow never commits those
