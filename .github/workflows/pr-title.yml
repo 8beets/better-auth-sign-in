@@ -11,4 +11,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: 8beets/release-action/pr-title@2350c315cdc0eef7cebf226d3548eaf1cbff8ed4 # v1.0.0
+      - uses: 8beets/release-action/pr-title@82d7f757115fc3b6bfd0da785c8bda0ba9bb7a0e # v1.1.0

@@ -37,6 +37,6 @@ jobs:
       - run: npm ci
       - run: npm audit signatures
       - name: Release from Conventional Commits
-        uses: 8beets/release-action@2350c315cdc0eef7cebf226d3548eaf1cbff8ed4 # v1.0.0
+        uses: 8beets/release-action@82d7f757115fc3b6bfd0da785c8bda0ba9bb7a0e # v1.1.0
         with:
           npm-publish: ${{ vars.PUBLISH_TO_NPM }}
