@@ -56,10 +56,7 @@ jobs:
           fetch-depth: 0
       - name: Check Conventional Commits
         if: github.event_name == 'pull_request'
-        run: |
-          for sha in $(git rev-list --no-merges HEAD^1..HEAD^2); do
-            git show -s --format=%B "$sha" | .githooks/commit-msg /dev/stdin
-          done
+        uses: 8beets/release-action/commits@82d7f757115fc3b6bfd0da785c8bda0ba9bb7a0e # v1.1.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
