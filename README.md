@@ -26,6 +26,7 @@ tables.
 
 | Option | Meaning |
 | --- | --- |
+| `ipHeader` | The header your proxy puts the visitor's address in, such as `cf-connecting-ip` on Cloudflare. Better Auth's rate limits count by it |
 | `google` | `{ clientId, clientSecret }` turns on Google |
 | `turnstileSecretKey` | Requests for a link then need a Cloudflare Turnstile token |
 | `deletion` | What deleting an account removes, and other instructions for that email if needed |

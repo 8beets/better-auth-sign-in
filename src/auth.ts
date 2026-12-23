@@ -14,6 +14,12 @@ export interface SignInOptions<P extends BetterAuthPlugin[] | [] = []> {
   database: BetterAuthOptions["database"];
   generateId: () => string;
   sendMail: (mail: Mail) => Promise<void>;
+  /**
+   * The header in which your proxy puts the visitor's address, such as "cf-connecting-ip" on Cloudflare. Better Auth's
+   * rate limits count by it. Without it they read x-forwarded-for, where visitors can add values that put them all in
+   * one shared count.
+   */
+  ipHeader?: string | undefined;
   /** Turns on Google. */
   google?: { clientId: string; clientSecret: string } | undefined;
   /** Turns on Cloudflare Turnstile: requests for a sign-in link then need a token for the action "sign-in". */
@@ -62,7 +68,11 @@ export function createSignIn<P extends BetterAuthPlugin[] | [] = []>(options: Si
     } : {},
     trustedOrigins: [baseURL],
     // disableOriginCheck: false is the default, except under NODE_ENV=test; said here so apps' tests check it too.
-    advanced: { database: { generateId: options.generateId }, disableOriginCheck: false },
+    advanced: {
+      database: { generateId: options.generateId },
+      disableOriginCheck: false,
+      ...(options.ipHeader && { ipAddress: { ipAddressHeaders: [options.ipHeader] } }),
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,

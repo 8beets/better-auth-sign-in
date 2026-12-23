@@ -70,6 +70,18 @@ it("won't send people to another site after sign-in", async () => {
   expect((await handle("/sign-in/magic-link", { email: "ada@example.com", callbackURL: "https://example.org/" })).status).toBe(403);
 });
 
+it("counts requests by the address in the site's own header", async () => {
+  const auth = start({ ipHeader: "cf-connecting-ip" });
+  const from = async (address: string) => (await auth.handler(new Request(origin + "/api/auth/sign-in/magic-link", {
+    method: "POST", body: JSON.stringify({ email: "ada@example.com" }),
+    // A visitor's own x-forwarded-for changes nothing.
+    headers: { origin, "content-type": "application/json", "cf-connecting-ip": address, "x-forwarded-for": `10.1.0.${requests++ & 255}` },
+  }))).status;
+  for (let i = 0; i < 5; i++) expect(await from("192.0.2.1")).toBe(200);
+  expect(await from("192.0.2.1")).toBe(429);
+  expect(await from("192.0.2.2")).toBe(200);
+});
+
 it("asks for a Turnstile token before sending a link, once it has the secret", async () => {
   start({ turnstileSecretKey: "secret" });
   expect(await codeOf(await ask("ada@example.com"))).toBe("MISSING_RESPONSE");

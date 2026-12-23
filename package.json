@@ -1,6 +1,6 @@
 {
   "name": "@8beets/better-auth-sign-in",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Passwordless sign-up and sign-in on Better Auth, by email link and Google, with optional invites",
   "private": true,
   "license": "Apache-2.0",
