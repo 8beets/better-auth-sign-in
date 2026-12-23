@@ -1,0 +1,96 @@
+# sign-in
+
+Passwordless sign-up and sign-in on [Better Auth](https://www.better-auth.com), shared by our sites. People get in with
+an emailed link or Google, and delete their account through an emailed link. Invites are a plugin that each site turns
+on or leaves out.
+
+## Set up
+
+```ts
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createSignIn } from "@8beets/sign-in";
+
+export const auth = createSignIn({
+  appName: "Example",
+  baseURL: "https://example.com",
+  secret: env.BETTER_AUTH_SECRET,
+  database: drizzleAdapter(db, { provider: "sqlite", schema }),
+  generateId: () => crypto.randomUUID(),
+  sendMail: (mail) => send(mail), // { to, subject, text, html }
+  deletion: { removes: "your notes" },
+});
+```
+
+Serve `auth.handler` under `/api/auth`. The database needs Better Auth's `user`, `session`, `account` and `verification`
+tables.
+
+| Option | Meaning |
+| --- | --- |
+| `google` | `{ clientId, clientSecret }` turns on Google |
+| `turnstileSecretKey` | Requests for a link then need a Cloudflare Turnstile token |
+| `deletion` | What deleting an account removes, and other instructions for that email if needed |
+| `sessionCacheVersion` | Change it to drop every cached session at once |
+| `tokens` | Accepts Google ID tokens and bearer tokens, for native apps. Never serve a browser from such an instance |
+| `plugins` | More Better Auth plugins |
+
+What it decides for you: links work once, for 15 minutes. Sessions last 30 days. Google counts only for addresses it
+vouches for, and none of its tokens are stored. Better Auth's limits are per server instance, so put a shared limit in
+front of `/sign-in/magic-link` and `/delete-user`, which send email.
+
+## Invites
+
+```ts
+import { admin } from "better-auth/plugins";
+import { createSignIn, invites } from "@8beets/sign-in";
+
+createSignIn({ /* … */ plugins: [admin(), invites()] });
+```
+
+- Leave the plugin out and anyone can sign up. No table or column is needed.
+- With `invites()`, only people who have an account or an open invite can sign in, and nobody else is sent an email.
+- With `invites({ required: false })`, anyone can sign up, and links still record who invited whom.
+
+The first account needs no invite and becomes an admin, and the last admin can't delete their account. Refusals carry the
+code `INVITE_REQUIRED` or `LAST_ADMIN`, for the site to translate.
+
+It needs the `admin` plugin's columns, a number `invitesGranted` on the user (3 by default, set with `perUser`), and an
+`invitation` table:
+
+| Column | Type | |
+| --- | --- | --- |
+| `id` | text | Primary key |
+| `code` | text | Unique. Make it with `newInviteCode()` |
+| `inviterId` | text | The user who made it. Delete with them |
+| `email` | text, null | The address that last used the link |
+| `createdAt` | integer | Milliseconds |
+| `acceptedBy` | text, null | The account made with it. Set to null with them |
+| `acceptedAt` | integer, null | Milliseconds |
+
+Creating, listing and withdrawing links is the site's own code, because it depends on who may invite and how people are
+named. `invitesLeft(role, granted, made)` holds the limit.
+
+## In the browser
+
+```ts
+import { createSignInClient, inviteLink, takeInviteCode } from "@8beets/sign-in/client";
+
+const client = createSignInClient({ request, returnTo: () => location.pathname });
+await client.sendMagicLink("ada@example.com", { inviteCode: takeInviteCode("example:invite"), captcha });
+```
+
+`request(path, body, init)` sends JSON to a path under `/api/auth` and throws on an error answer. The form, its wording and
+its translations belong to each site.
+
+## Install
+
+The package isn't on a registry yet. Each site keeps a packed copy, so installing needs no access token:
+
+```sh
+npm version <version> --no-git-tag-version && npm pack   # here
+mv 8beets-sign-in-<version>.tgz <site>/vendor/
+npm install ./vendor/8beets-sign-in-<version>.tgz        # in the site
+```
+
+## Develop
+
+Node as in `.nvmrc`. `npm ci` and `npm run hooks`, then `npm run typecheck` and `npm run coverage`.

@@ -1,0 +1,47 @@
+{
+  "name": "@8beets/sign-in",
+  "version": "0.1.0",
+  "description": "Passwordless sign-up and sign-in on Better Auth, by email link and Google, with optional invites",
+  "private": true,
+  "license": "Apache-2.0",
+  "author": "Andrea De Pirro",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8beets/sign-in.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "src", "README.md", "LICENSE"],
+  "keywords": ["better-auth", "better-auth-plugin", "magic-link", "google", "invites", "passwordless"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "hooks": "node .githooks/install.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "entities": "^9.0.0"
+  },
+  "peerDependencies": {
+    "better-auth": "^1.7.30"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2",
+    "better-auth": "^1.7.30",
+    "typescript": "^7.1.2",
+    "vitest": "5.1.2"
+  }
+}
