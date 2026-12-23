@@ -27,7 +27,7 @@ function start(options: Partial<SignInOptions<BetterAuthPlugin[]>> = {}) {
   }));
   return auth;
 }
-const withInvites = (options?: InvitesOptions) => start({ plugins: [admin(), invites(options)] });
+const withInvites = (options?: InvitesOptions) => start({ plugins: [admin(), invites({ firstAdmin: "ada@example.com", ...options })] });
 const invite = (code: string, row: Row = {}) =>
   void db.invitation!.push({ id: code, code, inviterId: "someone", email: null, createdAt: db.invitation!.length, acceptedBy: null, acceptedAt: null, ...row });
 
@@ -108,7 +108,30 @@ it("takes bearer tokens only on an instance made for native apps", async () => {
   }
 });
 
-it("makes the first account an admin, then needs an invite before sending a link", async () => {
+it("makes only the named address the first admin, however early others arrive", async () => {
+  withInvites({ firstAdmin: " Ada@Example.com " });
+  expect(await codeOf(await ask("eve@example.com"))).toBe("INVITE_REQUIRED");
+  expect((await signIn("ada@example.com")).user!.role).toBe("admin");
+  withInvites({ required: false });
+  expect((await signIn("eve@example.com")).user!.role).toBe("user");
+  expect((await signIn("ada@example.com")).user!.role).toBe("admin");
+});
+
+it("lets nobody in without an invite when no first admin is named", async () => {
+  withInvites({ firstAdmin: undefined });
+  expect(await codeOf(await ask("ada@example.com"))).toBe("INVITE_REQUIRED");
+  expect(mails).toEqual([]);
+});
+
+it("stops counting the first admin's address once there is an admin", async () => {
+  withInvites();
+  db.user!.push({ id: "bob", email: "bob@example.com", role: "admin" });
+  expect(await codeOf(await ask("ada@example.com"))).toBe("INVITE_REQUIRED");
+  invite("one");
+  expect((await signIn("ada@example.com", "one")).user!.role).toBe("user");
+});
+
+it("needs an invite before sending a link", async () => {
   withInvites();
   expect((await signIn("ada@example.com")).user).toMatchObject({ role: "admin", invitesGranted: 3 });
   for (const code of [undefined, "wrong"]) {
@@ -151,7 +174,7 @@ it("keeps people from raising their own invites, and doesn't show them the numbe
 });
 
 it("claims the invite of a Google sign-in only for a trusted address", async () => {
-  withGoogle([admin(), invites()]);
+  withGoogle([admin(), invites({ firstAdmin: "ada@example.com" })]);
   await signIn("ada@example.com");
   invite("one");
   expect((await google({ email: "bob@gmail.com" })).headers.get("location")).toContain("error=");
@@ -199,7 +222,7 @@ it("keeps the last admin's account, and forgets the address of an invited person
 });
 
 it("refuses the last admin's request from a native app too", async () => {
-  const auth = start({ tokens: true, plugins: [admin(), invites()] });
+  const auth = start({ tokens: true, plugins: [admin(), invites({ firstAdmin: "ada@example.com" })] });
   await signIn("ada@example.com");
   const headers = new Headers({ authorization: "Bearer " + db.session![0]!.token });
   await expect(auth.api.deleteUser({ headers, body: {} })).rejects.toMatchObject({ body: { code: "LAST_ADMIN" } });

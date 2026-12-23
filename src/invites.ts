@@ -25,6 +25,11 @@ export interface InvitesOptions {
   perUser?: number;
   /** `false` opens sign-up to everyone. Links still work, and record who invited whom. Default true. */
   required?: boolean;
+  /**
+   * The address of the first admin, who needs no invite. It only counts while there is no admin, and only when
+   * its account is created. Without it, nobody becomes an admin by signing up.
+   */
+  firstAdmin?: string | undefined;
 }
 
 type Adapter = GenericEndpointContext["context"]["adapter"];
@@ -50,14 +55,15 @@ async function openInviteFor(db: Adapter, email: string) {
 const claimInvite = async (db: Adapter, code: string, email: string) =>
   await db.updateMany({ model: "invitation", where: [{ field: "code", value: code }, open], update: { email: normalizeEmail(email) } }) > 0;
 
-const hasAnyUser = async (db: Adapter) => (await db.findMany({ model: "user", limit: 1 })).length > 0;
+const admins = (db: Adapter, limit: number) =>
+  db.findMany<{ id: string }>({ model: "user", where: [{ field: "role", value: "admin" }], limit });
 const userExists = async (db: Adapter, email: string) =>
   !!await db.findOne({ model: "user", where: [{ field: "email", value: normalizeEmail(email) }] });
 
 /** Refuses when nobody would be left to run invites. */
 async function keepLastAdmin(db: Adapter, userId: string) {
-  const admins = await db.findMany<{ id: string }>({ model: "user", where: [{ field: "role", value: "admin" }], limit: 2 });
-  if (admins.length === 1 && admins[0]!.id === userId) throw new APIError("BAD_REQUEST", LAST_ADMIN);
+  const [first, second] = await admins(db, 2);
+  if (first?.id === userId && !second) throw new APIError("BAD_REQUEST", LAST_ADMIN);
 }
 
 /** The code sent with a Google sign-in: in the OAuth state from a browser, in the request from a native app. */
@@ -67,81 +73,84 @@ async function googleInviteCode(ctx: GenericEndpointContext | null) {
 
 /**
  * Only people with an account or an open invite can sign in, and nobody else is sent an email, unless
- * `required` is false. The first account
- * needs no invite and becomes an admin, and the last admin can't delete their account. Needs Better Auth's
- * `admin` plugin for the role.
+ * `required` is false. The address in `firstAdmin` needs no invite and becomes an admin, and the last admin can't
+ * delete their account. Needs Better Auth's `admin` plugin for the role.
  */
-export const invites = ({ perUser = INVITES_PER_USER, required = true }: InvitesOptions = {}) => ({
-  id: "invites",
-  schema: {
-    // Never settable or returned through Better Auth's own endpoints.
-    user: { fields: { invitesGranted: { type: "number", defaultValue: perUser, input: false, returned: false } } },
-    invitation: {
-      fields: {
-        code: { type: "string", required: true, unique: true },
-        inviterId: { type: "string", required: true, references: { model: "user", field: "id", onDelete: "cascade" } },
-        email: { type: "string", required: false },
-        createdAt: { type: "number", required: true, bigint: true },
-        acceptedBy: { type: "string", required: false, references: { model: "user", field: "id", onDelete: "set null" } },
-        acceptedAt: { type: "number", required: false, bigint: true },
+export const invites = ({ perUser = INVITES_PER_USER, required = true, firstAdmin }: InvitesOptions = {}) => {
+  const isFirstAdmin = async (db: Adapter, email: string) =>
+    !!firstAdmin && normalizeEmail(email) === normalizeEmail(firstAdmin) && !(await admins(db, 1)).length;
+  return {
+    id: "invites",
+    schema: {
+      // Never settable or returned through Better Auth's own endpoints.
+      user: { fields: { invitesGranted: { type: "number", defaultValue: perUser, input: false, returned: false } } },
+      invitation: {
+        fields: {
+          code: { type: "string", required: true, unique: true },
+          inviterId: { type: "string", required: true, references: { model: "user", field: "id", onDelete: "cascade" } },
+          email: { type: "string", required: false },
+          createdAt: { type: "number", required: true, bigint: true },
+          acceptedBy: { type: "string", required: false, references: { model: "user", field: "id", onDelete: "set null" } },
+          acceptedAt: { type: "number", required: false, bigint: true },
+        },
       },
     },
-  },
-  init: ({ adapter: db }) => ({
-    options: {
-      databaseHooks: {
-        user: {
-          create: {
-            async before(user, ctx) {
-              if (!await hasAnyUser(db)) return { data: { ...user, role: "admin" } };
-              const code = await googleInviteCode(ctx);
-              if (code) await claimInvite(db, code, user.email);
-              if (required && !await openInviteFor(db, user.email)) throw new APIError("FORBIDDEN", INVITE_REQUIRED);
+    init: ({ adapter: db }) => ({
+      options: {
+        databaseHooks: {
+          user: {
+            create: {
+              async before(user, ctx) {
+                if (await isFirstAdmin(db, user.email)) return { data: { ...user, role: "admin" } };
+                const code = await googleInviteCode(ctx);
+                if (code) await claimInvite(db, code, user.email);
+                if (required && !await openInviteFor(db, user.email)) throw new APIError("FORBIDDEN", INVITE_REQUIRED);
+              },
+              async after(user) {
+                const invite = await openInviteFor(db, user.email);
+                if (invite) await db.update({ model: "invitation", where: [{ field: "id", value: invite.id }], update: { acceptedBy: user.id, acceptedAt: Date.now() } });
+              },
             },
-            async after(user) {
-              const invite = await openInviteFor(db, user.email);
-              if (invite) await db.update({ model: "invitation", where: [{ field: "id", value: invite.id }], update: { acceptedBy: user.id, acceptedAt: Date.now() } });
-            },
-          },
-          delete: {
-            async before(user) {
-              await keepLastAdmin(db, user.id);
-              // The invite this person joined with belongs to whoever sent it and stays (used up), but it must
-              // not keep their email address.
-              await db.updateMany({ model: "invitation", where: [{ field: "acceptedBy", value: user.id }], update: { email: null } });
+            delete: {
+              async before(user) {
+                await keepLastAdmin(db, user.id);
+                // The invite this person joined with belongs to whoever sent it and stays (used up), but it must
+                // not keep their email address.
+                await db.updateMany({ model: "invitation", where: [{ field: "acceptedBy", value: user.id }], update: { email: null } });
+              },
             },
           },
         },
       },
+    }),
+    hooks: {
+      before: [
+        {
+          matcher: ctx => ctx.path === "/sign-in/magic-link",
+          // No email is spent on people who couldn't create an account anyway.
+          handler: createAuthMiddleware(async ctx => {
+            const { adapter: db } = ctx.context;
+            const email = text(ctx.body?.email);
+            const code = text(ctx.body?.metadata?.inviteCode);
+            // Better Auth rejects a missing or malformed address itself.
+            if (!email.includes("@") || await userExists(db, email)) return;
+            if (code && await claimInvite(db, code, email)) return;
+            if (!required || await openInviteFor(db, email) || await isFirstAdmin(db, email)) return;
+            throw new APIError("FORBIDDEN", INVITE_REQUIRED);
+          }),
+        },
+        {
+          matcher: ctx => ctx.path === "/delete-user",
+          // Refused at once, rather than after opening the emailed link.
+          handler: createAuthMiddleware(async ctx => {
+            // Hooks run before the bearer plugin's session is in place, so its token is looked up here.
+            const token = new Headers(ctx.headers).get("authorization")?.match(/^Bearer ([^\s.]+)/i)?.[1];
+            const session = token ? await ctx.context.internalAdapter.findSession(token) : await getSessionFromCtx(ctx);
+            if (!session) return;
+            await keepLastAdmin(ctx.context.adapter, session.user.id);
+          }),
+        },
+      ],
     },
-  }),
-  hooks: {
-    before: [
-      {
-        matcher: ctx => ctx.path === "/sign-in/magic-link",
-        // No email is spent on people who couldn't create an account anyway.
-        handler: createAuthMiddleware(async ctx => {
-          const { adapter: db } = ctx.context;
-          const email = text(ctx.body?.email);
-          const code = text(ctx.body?.metadata?.inviteCode);
-          // Better Auth rejects a missing or malformed address itself.
-          if (!email.includes("@") || await userExists(db, email)) return;
-          if (code && await claimInvite(db, code, email)) return;
-          if (!required || await openInviteFor(db, email) || !await hasAnyUser(db)) return;
-          throw new APIError("FORBIDDEN", INVITE_REQUIRED);
-        }),
-      },
-      {
-        matcher: ctx => ctx.path === "/delete-user",
-        // Refused at once, rather than after opening the emailed link.
-        handler: createAuthMiddleware(async ctx => {
-          // Hooks run before the bearer plugin's session is in place, so its token is looked up here.
-          const token = new Headers(ctx.headers).get("authorization")?.match(/^Bearer ([^\s.]+)/i)?.[1];
-          const session = token ? await ctx.context.internalAdapter.findSession(token) : await getSessionFromCtx(ctx);
-          if (!session) return;
-          await keepLastAdmin(ctx.context.adapter, session.user.id);
-        }),
-      },
-    ],
-  },
-}) satisfies BetterAuthPlugin;
+  } satisfies BetterAuthPlugin;
+};

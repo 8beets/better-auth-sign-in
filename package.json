@@ -1,6 +1,6 @@
 {
   "name": "@8beets/better-auth-sign-in",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Passwordless sign-up and sign-in on Better Auth, by email link and Google, with optional invites",
   "private": true,
   "license": "Apache-2.0",
@@ -22,8 +22,20 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "src", "README.md", "LICENSE"],
-  "keywords": ["better-auth", "better-auth-plugin", "magic-link", "google", "invites", "passwordless"],
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "better-auth",
+    "better-auth-plugin",
+    "magic-link",
+    "google",
+    "invites",
+    "passwordless"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",

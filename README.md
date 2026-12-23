@@ -43,15 +43,19 @@ front of `/sign-in/magic-link` and `/delete-user`, which send email.
 import { admin } from "better-auth/plugins";
 import { createSignIn, invites } from "@8beets/better-auth-sign-in";
 
-createSignIn({ /* … */ plugins: [admin(), invites()] });
+createSignIn({ /* … */ plugins: [admin(), invites({ firstAdmin: env.FIRST_ADMIN_EMAIL })] });
 ```
 
 - Leave the plugin out and anyone can sign up. No table or column is needed.
 - With `invites()`, only people who have an account or an open invite can sign in, and nobody else is sent an email.
 - With `invites({ required: false })`, anyone can sign up, and links still record who invited whom.
 
-The first account needs no invite and becomes an admin, and the last admin can't delete their account. Refusals carry the
-code `INVITE_REQUIRED` or `LAST_ADMIN`, for the site to translate.
+`firstAdmin` is the only address that can become an admin by signing up, and it needs no invite. It stops counting once
+there is an admin. Without it, nobody gets the first account on an invite-only site. It doesn't promote an account that
+already exists: set its `role` to `admin` in the database instead.
+
+The last admin can't delete their account. Refusals carry the code `INVITE_REQUIRED` or `LAST_ADMIN`, for the site to
+translate.
 
 It needs the `admin` plugin's columns, a number `invitesGranted` on the user (3 by default, set with `perUser`), and an
 `invitation` table:
