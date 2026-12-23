@@ -40,6 +40,9 @@ What it decides for you: links work once, for 15 minutes. Sessions last 30 days.
 vouches for, and none of its tokens are stored. Better Auth's limits are per server instance, so put a shared limit in
 front of `/sign-in/magic-link` and `/delete-user`, which send email.
 
+Better Auth keeps an expired session, with its IP address and browser, until someone presents it again. Call
+`deleteExpired(auth)` on a schedule, such as hourly, to delete expired sessions and sign-in links.
+
 ## Invites
 
 ```ts

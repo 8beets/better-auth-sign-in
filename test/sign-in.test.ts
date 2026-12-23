@@ -2,7 +2,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { admin } from "better-auth/plugins";
 import type { BetterAuthPlugin } from "better-auth";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createSignIn, invites, invitesLeft, newInviteCode, type InvitesOptions, type Mail, type SignInOptions } from "../src/index.ts";
+import { createSignIn, deleteExpired, invites, invitesLeft, newInviteCode, type InvitesOptions, type Mail, type SignInOptions } from "../src/index.ts";
 
 const origin = "https://example.com";
 type Row = Record<string, any>;
@@ -98,6 +98,20 @@ it("deletes an account only once the emailed link is opened", async () => {
   expect(mails[1]!.text).toContain("Paste this:");
   await handle(link(mails[1]!), undefined, cookie);
   expect(db.user).toHaveLength(0);
+});
+
+it("deletes expired sessions and links, and keeps the others", async () => {
+  const auth = start();
+  await signIn("ada@example.com");
+  await ask("bob@example.com");
+  const minutes = (n: number) => new Date(Date.now() + n * 60_000);
+  await deleteExpired(auth);
+  expect([db.session!.length, db.verification!.length]).toEqual([1, 1]);
+  await deleteExpired(auth, minutes(16));
+  expect([db.session!.length, db.verification!.length]).toEqual([1, 0]);
+  await deleteExpired(auth, minutes(31 * 24 * 60));
+  expect(db.session).toEqual([]);
+  expect(db.user).toHaveLength(1);
 });
 
 it("signs people in with Google when it vouches for the address, and keeps none of its tokens", async () => {
