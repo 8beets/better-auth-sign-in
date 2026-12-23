@@ -90,12 +90,11 @@ its translations belong to each site.
 
 ## Install
 
-The package isn't on a registry yet. Each site keeps a packed copy, so installing needs no access token:
+The package isn't on a registry yet. Each [release](https://github.com/8beets/better-auth-sign-in/releases) has it as
+a file, which npm installs without an access token:
 
 ```sh
-npm version <version> --no-git-tag-version && npm pack   # here
-mv 8beets-better-auth-sign-in-<version>.tgz <site>/vendor/
-npm install ./vendor/8beets-better-auth-sign-in-<version>.tgz        # in the site
+npm install https://github.com/8beets/better-auth-sign-in/releases/download/v<version>/8beets-better-auth-sign-in-<version>.tgz
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to work on it, and [SECURITY.md](SECURITY.md) to report a vulnerability.
