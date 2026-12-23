@@ -1,4 +1,4 @@
-# sign-in
+# better-auth-sign-in
 
 Passwordless sign-up and sign-in on [Better Auth](https://www.better-auth.com), shared by our sites. People get in with
 an emailed link or Google, and delete their account through an emailed link. Invites are a plugin that each site turns
@@ -8,7 +8,7 @@ on or leaves out.
 
 ```ts
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createSignIn } from "@8beets/sign-in";
+import { createSignIn } from "@8beets/better-auth-sign-in";
 
 export const auth = createSignIn({
   appName: "Example",
@@ -41,7 +41,7 @@ front of `/sign-in/magic-link` and `/delete-user`, which send email.
 
 ```ts
 import { admin } from "better-auth/plugins";
-import { createSignIn, invites } from "@8beets/sign-in";
+import { createSignIn, invites } from "@8beets/better-auth-sign-in";
 
 createSignIn({ /* … */ plugins: [admin(), invites()] });
 ```
@@ -72,7 +72,7 @@ named. `invitesLeft(role, granted, made)` holds the limit.
 ## In the browser
 
 ```ts
-import { createSignInClient, inviteLink, takeInviteCode } from "@8beets/sign-in/client";
+import { createSignInClient, inviteLink, takeInviteCode } from "@8beets/better-auth-sign-in/client";
 
 const client = createSignInClient({ request, returnTo: () => location.pathname });
 await client.sendMagicLink("ada@example.com", { inviteCode: takeInviteCode("example:invite"), captcha });
@@ -87,8 +87,8 @@ The package isn't on a registry yet. Each site keeps a packed copy, so installin
 
 ```sh
 npm version <version> --no-git-tag-version && npm pack   # here
-mv 8beets-sign-in-<version>.tgz <site>/vendor/
-npm install ./vendor/8beets-sign-in-<version>.tgz        # in the site
+mv 8beets-better-auth-sign-in-<version>.tgz <site>/vendor/
+npm install ./vendor/8beets-better-auth-sign-in-<version>.tgz        # in the site
 ```
 
 ## Develop

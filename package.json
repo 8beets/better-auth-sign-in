@@ -1,5 +1,5 @@
 {
-  "name": "@8beets/sign-in",
+  "name": "@8beets/better-auth-sign-in",
   "version": "0.1.0",
   "description": "Passwordless sign-up and sign-in on Better Auth, by email link and Google, with optional invites",
   "private": true,
@@ -7,7 +7,7 @@
   "author": "Andrea De Pirro",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/8beets/sign-in.git"
+    "url": "git+https://github.com/8beets/better-auth-sign-in.git"
   },
   "type": "module",
   "sideEffects": false,
