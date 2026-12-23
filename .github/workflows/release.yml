@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+      pull-requests: write # Only the PR artifact job requests this permission.
+
+  release:
+    needs: checks
+    environment: npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm audit signatures
+      - name: Release from Conventional Commits
+        uses: 8beets/release-action@2350c315cdc0eef7cebf226d3548eaf1cbff8ed4 # v1.0.0
+        with:
+          npm-publish: ${{ vars.PUBLISH_TO_NPM }}
