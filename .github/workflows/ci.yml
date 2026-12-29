@@ -1,5 +1,6 @@
 # Type checks, tests with full coverage, and checks the built package on every supported Node release.
-# Pull requests also get a Code Quality artifact: coverage against the base, health and complexity.
+# Pull requests also get a Code Quality artifact: coverage against the base, health, complexity
+# and circular dependencies.
 name: CI
 
 on:
@@ -78,23 +79,29 @@ jobs:
       - name: Collect report inputs
         id: inputs
         if: ${{ !cancelled() && hashFiles('coverage/coverage-summary.json') != '' }}
-        uses: 8beets/quality-report-action/npm@759577264249009ae77aa0714634196046e2160e # v1.5.0
+        uses: 8beets/quality-report-action/npm@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
         with:
           name: Sign-in
           base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
       - name: Collect health and complexity
         id: scans
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
-        uses: 8beets/quality-report-action/kimun@759577264249009ae77aa0714634196046e2160e # v1.5.0
+        uses: 8beets/quality-report-action/kimun@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
         with:
           components: ${{ steps.inputs.outputs.components }}
           base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
-      - name: Evaluate quality
-        id: report
+      - name: Check for circular dependencies
+        id: imports
         if: ${{ !cancelled() && steps.scans.outcome == 'success' }}
-        uses: 8beets/quality-report-action@759577264249009ae77aa0714634196046e2160e # v1.5.0
+        uses: 8beets/quality-report-action/dependency-cruiser@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
         with:
           components: ${{ steps.scans.outputs.components }}
+      - name: Evaluate quality
+        id: report
+        if: ${{ !cancelled() && steps.imports.outcome == 'success' }}
+        uses: 8beets/quality-report-action@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
+        with:
+          components: ${{ steps.imports.outputs.components }}
           regression-metrics: lines
           fail-on-regression: 'true'
           advisory-findings: 'true'
@@ -115,7 +122,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Create or update report
-        uses: 8beets/quality-report-action@759577264249009ae77aa0714634196046e2160e # v1.5.0
+        uses: 8beets/quality-report-action@63a074d1614ce77d5a85d45608f62eb9d39f7630 # v1.6.0
         with:
           artifact: "true"
           markdown: ${{ needs.quality.outputs.report }}
